@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradeLog Pro | Professional Risk Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        :root { --bg-color: #05070a; --card-bg: #0f1117; --border-color: #1e2128; --accent-blue: #2563eb; }
+        body { background-color: var(--bg-color); color: #e2e8f0; font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.01em; margin: 0; }
+        #loader { background: #05070a; display: flex; flex-direction: column; align-items: center; justify-content: center; position: fixed; inset: 0; z-index: 9999; transition: opacity 0.8s ease-out; }
+        .loader-ring { width: 120px; height: 120px; border: 2px solid #1e2128; border-top: 2px solid var(--accent-blue); border-radius: 50%; animation: spin 1.5s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .loader-icon { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: var(--accent-blue); font-size: 24px; animation: pulse 1.5s ease-in-out infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 0.5; transform: translate(-50%, -50%) scale(0.9); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } }
+        #main-content { opacity: 0; transition: opacity 1s ease-in; }
+        #main-content.visible { opacity: 1; }
+        .glass-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 20px; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; }
+        .day-box { min-height: 120px; border-radius: 16px; border: 1px solid var(--border-color); padding: 16px; background: #0d0f14; display: flex; flex-direction: column; justify-content: space-between; }
+        .day-win { background: rgba(16, 185, 129, 0.06); border-color: #10b981; }
+        .day-loss { background: rgba(239, 68, 68, 0.06); border-color: #ef4444; }
+        .modal-blur { backdrop-filter: blur(16px); background-color: rgba(0,0,0,0.8); }
+        .rotate-360 { animation: rotate 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .status-profit { background: rgba(16, 185, 129, 0.12) !important; border-color: #10b981 !important; box-shadow: 0 0 30px rgba(16, 185, 129, 0.15); }
+        .status-loss { background: rgba(239, 68, 68, 0.12) !important; border-color: #ef4444 !important; box-shadow: 0 0 30px rgba(239, 68, 68, 0.15); }
+        #lockScreen { position: fixed; inset: 0; background: rgba(5, 7, 10, 0.6); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); z-index: 10000; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 1.5rem; }
+        .ios-card { background: rgba(30, 33, 40, 0.7); backdrop-filter: blur(10px); border-radius: 30px; width: 100%; max-width: 320px; padding: 30px; text-align: center; }
+        .ios-input { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: white; border-radius: 12px; width: 100%; padding: 12px; text-align: center; font-size: 18px; outline: none; }
+        .ios-btn { background: var(--accent-blue); color: white; font-weight: 600; padding: 12px; border-radius: 12px; width: 100%; margin-top: 20px; }
+    </style>
+</head>
+<body class="p-4 lg:p-12">
+
+    <div id="lockScreen">
+        <div class="ios-card animate-[pulse_2s_infinite]">
+            <div class="w-14 h-14 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-6 border border-white/10 shadow-inner"><i class="fa-solid fa-shield-halved text-blue-500 text-xl"></i></div>
+            <h2 class="text-xl font-700 text-white mb-2 tracking-tight">Access Restricted</h2>
+            <p class="text-[11px] text-gray-400 font-medium mb-8 leading-relaxed">Sinov muddati yakunlandi.<br>Davom etish uchun litsenziya kalitini kiriting.</p>
+            <input id="unlockKey" type="password" placeholder="Passcode" class="ios-input">
+            <button onclick="checkUnlockCode()" class="ios-btn">Unlock System</button>
+        </div>
+    </div>
+    <div id="loader">
+        <div class="relative"><div class="loader-ring"></div><i class="fa-solid fa-chart-line loader-icon"></i></div>
+        <p class="mt-6 text-[10px] text-blue-500 font-bold uppercase tracking-[0.4em]">Initializing TradeLog</p>
+    </div>
+
+    <div id="main-content" class="max-w-[1600px] mx-auto">
+        <header class="flex flex-col md:flex-row justify-between items-center mb-12 gap-6">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20"><i class="fa-solid fa-chart-line text-white text-xl"></i></div>
+                <div><h1 class="text-2xl font-800 tracking-tighter text-white">TRADELOG <span class="text-blue-500 font-normal">PRO</span></h1><p class="text-[10px] text-gray-500 font-bold uppercase tracking-[0.3em]">Institutional Grade Tools</p></div>
+            </div>
+            <div class="flex items-center gap-4 w-full md:w-auto">
+                <button id="mainResetBtn" onclick="confirmAction('full')" class="flex-1 md:flex-none h-12 px-5 flex items-center justify-center rounded-2xl border border-[#1e2128] text-gray-500 hover:text-white hover:bg-white/5 transition-all"><i class="fa-solid fa-rotate-right mr-2 text-xs"></i> <span class="text-[11px] font-bold uppercase tracking-wider">Reset System</span></button>
+                <button onclick="toggleModal('tradeModal')" class="flex-[2] md:flex-none bg-blue-600 text-white px-8 h-12 rounded-2xl font-bold text-xs uppercase tracking-widest hover:bg-blue-700 transition-all shadow-xl shadow-blue-500/25 active:scale-95">+ New Execution</button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-12 gap-6 mb-6">
+            <div class="col-span-12 lg:col-span-4 glass-card p-10 border-l-8 border-blue-600 group">
+                <div class="relative z-10"><p class="text-[11px] text-gray-500 font-800 uppercase tracking-[0.2em] mb-3">Net Equity</p><h2 id="currentBalance" class="text-5xl font-800 tracking-tighter text-white leading-none">$0.00</h2></div>
+                <i class="fa-solid fa-wallet absolute -right-4 -bottom-4 text-9xl opacity-[0.03] -rotate-12"></i>
+            </div>
+            
+            <div class="col-span-12 lg:col-span-8 glass-card p-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 divide-y md:divide-y-0 md:divide-x divide-[#1e2128]">
+                    <div id="dailyTargetCard" class="pb-6 md:pb-0 md:pr-6 flex flex-col justify-between transition-all duration-500">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span><p class="text-[9px] text-gray-500 font-800 uppercase tracking-widest">Daily Config</p></div>
+                            <button onclick="openTargetModal('daily')" class="text-gray-600 hover:text-white"><i class="fa-solid fa-ellipsis-vertical text-xs"></i></button>
+                        </div>
+                        <div id="dailyTargetDisplay" class="flex gap-3 mb-4"></div>
+                        <p id="dailyTargetStatusText" class="text-[8px] font-bold uppercase tracking-wider text-gray-600">Standby</p>
+                    </div>
+                    <div id="monthlyTargetCard" class="pt-6 md:pt-0 md:pl-6 flex flex-col justify-between transition-all duration-500">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span><p class="text-[9px] text-gray-500 font-800 uppercase tracking-widest">Monthly Config</p></div>
+                            <button onclick="openTargetModal('monthly')" class="text-gray-600 hover:text-white"><i class="fa-solid fa-ellipsis-vertical text-xs"></i></button>
+                        </div>
+                        <div id="monthlyTargetDisplay" class="flex gap-3 mb-4"></div>
+                        <p id="monthlyTargetStatusText" class="text-[8px] font-bold uppercase tracking-wider text-gray-600">Standby</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-10">
+            <div class="lg:col-span-4 glass-card p-6 flex flex-col justify-between group min-h-[130px]">
+                <div class="flex justify-between items-start relative z-10">
+                    <div><p class="text-[9px] text-gray-500 font-bold uppercase mb-1 tracking-widest">Total Deposit</p><div class="h-0.5 w-6 bg-blue-600 rounded-full"></div></div>
+                    <div class="flex gap-2">
+                        <button id="depositResetBtn" onclick="confirmAction('deposit')" class="w-7 h-7 rounded-lg bg-red-500/5 text-red-500/40 flex items-center justify-center hover:bg-red-500/20 hover:text-red-500 transition-all border border-white/5"><i class="fa-solid fa-rotate-left text-[9px]"></i></button>
+                        <button onclick="toggleModal('depositModal')" class="w-7 h-7 rounded-lg bg-blue-600/10 text-blue-500 flex items-center justify-center hover:bg-blue-600 hover:text-white transition-all border border-blue-500/20"><i class="fa-solid fa-plus text-[9px]"></i></button>
+                    </div>
+                </div>
+                <div class="relative z-10 mt-4"><h3 id="totalDeposit" class="text-2xl font-800 text-white tracking-tight">$0.00</h3></div>
+                <i class="fa-solid fa-piggy-bank absolute -right-2 -bottom-2 text-5xl opacity-[0.02] -rotate-12"></i>
+            </div>
+
+            <div class="lg:col-span-8 glass-card overflow-hidden">
+                <div class="grid grid-cols-3 divide-x divide-[#1e2128] h-full">
+                    <div class="p-6 flex flex-col items-center justify-center group">
+                        <p class="text-[9px] text-gray-500 font-bold uppercase mb-2 tracking-[0.2em]">Net P&L</p>
+                        <h3 id="totalPnl" class="text-xl md:text-2xl font-800 tracking-tight transition-transform group-hover:scale-110 duration-500">$0.00</h3>
+                    </div>
+                    <div class="p-6 flex flex-col items-center justify-center group">
+                        <p class="text-[9px] text-gray-500 font-bold uppercase mb-2 tracking-[0.2em]">Win Rate</p>
+                        <h3 id="winRate" class="text-xl md:text-2xl font-800 text-blue-500 tracking-tight transition-transform group-hover:scale-110 duration-500">0%</h3>
+                    </div>
+                    <div class="p-6 flex flex-col items-center justify-center group">
+                        <p class="text-[9px] text-gray-500 font-bold uppercase mb-2 tracking-[0.2em]">Active Days</p>
+                        <h3 id="activeDays" class="text-xl md:text-2xl font-800 text-white tracking-tight transition-transform group-hover:scale-110 duration-500">0</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <section class="glass-card p-10 relative min-h-[500px]">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-12 gap-4">
+                <div><h3 class="text-[12px] font-800 text-white uppercase tracking-[0.3em] mb-1">Execution Matrix</h3><div class="h-1 w-12 bg-blue-600 rounded-full"></div></div>
+                <button onclick="toggleHistory()" class="flex items-center gap-3 px-5 py-3 rounded-xl bg-white/5 border border-white/5 hover:bg-white/10"><span class="text-[10px] font-bold uppercase tracking-widest text-gray-400">View Logs</span><i class="fa-solid fa-clock-rotate-left text-blue-500"></i></button>
+            </div>
+            <div id="calendarGrid" class="calendar-grid"></div>
+            <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center text-center opacity-10 pointer-events-none"><i class="fa-solid fa-chart-pie text-7xl mb-6"></i><p class="font-bold uppercase tracking-[0.4em] text-xs text-white">No Market Data</p></div>
+        </section>
+    </div>
+
+    <div id="tradeModal" class="fixed inset-0 modal-blur hidden flex items-center justify-center p-4 z-[100]"><div class="glass-card w-full max-w-lg p-10"><h2 class="text-center text-xl font-800 text-white uppercase mb-10">New Execution</h2><input id="symbolInput" type="text" placeholder="INSTRUMENT" class="w-full bg-[#080a0f] border border-[#1e2128] p-5 rounded-2xl text-center font-bold text-white mb-8 outline-none focus:border-blue-500"><div class="grid grid-cols-2 gap-4 mb-10"><div class="bg-emerald-500/5 p-8 rounded-3xl border border-emerald-500/10 text-center"><p class="text-[10px] text-emerald-500 font-800 mb-4 uppercase">Profit (+)</p><input id="profitInput" type="number" step="0.01" placeholder="0.00" class="w-full bg-transparent text-center text-2xl font-800 text-emerald-500 outline-none" oninput="document.getElementById('lossInput').value=''"></div><div class="bg-red-500/5 p-8 rounded-3xl border border-red-500/10 text-center"><p class="text-[10px] text-red-500 font-800 mb-4 uppercase">Loss (-)</p><input id="lossInput" type="number" step="0.01" placeholder="0.00" class="w-full bg-transparent text-center text-2xl font-800 text-red-500 outline-none" oninput="document.getElementById('profitInput').value=''"></div></div><div class="flex gap-4"><button onclick="toggleModal('tradeModal')" class="flex-1 text-gray-500 font-bold text-xs uppercase">Cancel</button><button onclick="saveTrade()" class="flex-[2] bg-white text-black py-5 rounded-2xl font-800 text-xs uppercase tracking-widest">Post Entry</button></div></div></div>
+    <div id="depositModal" class="fixed inset-0 modal-blur hidden flex items-center justify-center p-4 z-[100]"><div class="glass-card w-full max-w-sm p-10 text-center"><h2 class="text-xl font-800 mb-8 uppercase text-white">Add Funds</h2><input id="customDepositInput" type="number" step="0.01" placeholder="0.00" class="w-full bg-[#080a0f] border border-[#1e2128] p-6 rounded-2xl text-center font-800 text-3xl outline-none mb-8 text-white focus:border-blue-500"><div class="flex gap-4"><button onclick="toggleModal('depositModal')" class="flex-1 py-4 text-gray-500 font-bold text-xs uppercase">Back</button><button onclick="saveDeposit()" class="flex-[2] bg-white text-black py-4 rounded-2xl font-800 text-xs uppercase">Deposit</button></div></div></div>
+    <div id="confirmModal" class="fixed inset-0 modal-blur hidden flex items-center justify-center p-4 z-[300]"><div class="glass-card w-full max-w-xs p-10 text-center"><h2 class="text-xl font-800 mb-2 text-white uppercase">Confirm?</h2><p id="confirmText" class="text-gray-500 text-[11px] font-bold uppercase mb-10"></p><div class="flex gap-4"><button onclick="toggleModal('confirmModal')" class="flex-1 py-4 text-gray-500 font-bold text-xs uppercase">No</button><button id="confirmYesBtn" class="flex-1 bg-red-600 text-white py-4 rounded-xl font-800 text-xs uppercase">Confirm</button></div></div></div>
+    <div id="targetModal" class="fixed inset-0 modal-blur hidden flex items-center justify-center p-4 z-[200]"><div class="glass-card w-full max-w-sm p-10 text-center"><h2 id="targetModalTitle" class="font-800 text-xl mb-10 uppercase text-white tracking-tight">Set Config</h2><div class="space-y-8 text-left"><div><p class="text-[10px] text-emerald-500 font-800 uppercase mb-3 tracking-widest">Target Goal ($)</p><div class="flex gap-3"><input id="profitTargetInput" type="number" placeholder="0" oninput="checkTrashOpacity('profit')" class="flex-1 bg-[#080a0f] border border-[#1e2128] p-5 rounded-2xl text-center font-800 text-white outline-none focus:border-emerald-500 transition-all text-xl"><button id="profitTrash" onclick="clearInput('profitTargetInput', 'profitTrash')" class="w-14 bg-red-500/5 border border-red-500/10 text-red-500 opacity-20 hover:opacity-100 rounded-2xl"><i class="fa-solid fa-trash-can"></i></button></div></div><div><p class="text-[10px] text-red-500 font-800 uppercase mb-3 tracking-widest">Risk Limit ($)</p><div class="flex gap-3"><input id="lossTargetInput" type="number" placeholder="0" oninput="checkTrashOpacity('loss')" class="flex-1 bg-[#080a0f] border border-[#1e2128] p-5 rounded-2xl text-center font-800 text-white outline-none focus:border-red-500 transition-all text-xl"><button id="lossTrash" onclick="clearInput('lossTargetInput', 'lossTrash')" class="w-14 bg-red-500/5 border border-red-500/10 text-red-500 opacity-20 hover:opacity-100 rounded-2xl"><i class="fa-solid fa-trash-can"></i></button></div></div><div class="flex gap-4 pt-6"><button onclick="toggleModal('targetModal')" class="flex-1 py-5 text-gray-500 font-bold text-xs uppercase tracking-widest">Back</button><button onclick="saveTargets()" class="flex-[2] bg-blue-600 text-white py-5 rounded-2xl font-800 text-xs uppercase tracking-widest">Apply</button></div></div></div></div>
+    <div id="historyPanel" class="fixed top-0 right-0 h-full w-full md:w-[400px] bg-[#0f1117] border-l border-[#1e2128] shadow-2xl translate-x-full overflow-y-auto p-10 z-[500] transition-transform duration-500"><div class="flex justify-between items-center mb-12"><h3 class="font-800 text-sm tracking-[0.3em] uppercase text-white">Execution Logs</h3><button onclick="toggleHistory()"><i class="fa-solid fa-xmark text-gray-400 text-xl"></i></button></div><div id="historyList" class="space-y-4"></div></div>
+
+    <script>
+        const MASTER_CODE = "dew8417";
+        const TRIAL_DURATION = 300000;
+        function getLocalDateKey() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; }
+        function checkSecurity() { const isUnlocked = localStorage.getItem('tradelog_unlocked') === 'true'; if (isUnlocked) return; let startTime = localStorage.getItem('tradelog_start_time'); if (!startTime) { startTime = Date.now(); localStorage.setItem('tradelog_start_time', startTime); } const timer = setInterval(() => { if (Date.now() - parseInt(startTime) >= TRIAL_DURATION) { document.getElementById('lockScreen').style.display = 'flex'; document.getElementById('main-content').style.filter = 'blur(10px)'; clearInterval(timer); } }, 1000); }
+        function checkUnlockCode() { if (document.getElementById('unlockKey').value === MASTER_CODE) { localStorage.setItem('tradelog_unlocked', 'true'); document.getElementById('lockScreen').style.display = 'none'; document.getElementById('main-content').style.filter = 'none'; } }
+        let trades = JSON.parse(localStorage.getItem('cal_pro_v8')) || [];
+        let totalDeposit = parseFloat(localStorage.getItem('total_deposit_v8')) || 0;
+        let dailyTargets = JSON.parse(localStorage.getItem('daily_targets')) || { profit: 0, loss: 0 };
+        let monthlyTargets = JSON.parse(localStorage.getItem('monthly_targets')) || { profit: 0, loss: 0 };
+        let activeTargetType = 'daily';
+        let pendingAction = null;
+        function toggleModal(id) { document.getElementById(id).classList.toggle('hidden'); }
+        function toggleHistory() { document.getElementById('historyPanel').classList.toggle('translate-x-full'); }
+        function checkTrashOpacity(type) { const val = document.getElementById(type + 'TargetInput').value; const trash = document.getElementById(type + 'Trash'); if (val.length > 0) { trash.classList.replace('opacity-20', 'opacity-100'); } else { trash.classList.replace('opacity-100', 'opacity-20'); } }
+        function clearInput(inputId, trashId) { document.getElementById(inputId).value = ''; document.getElementById(trashId).classList.replace('opacity-100', 'opacity-20'); }
+        function openTargetModal(type) { activeTargetType = type; const data = type === 'daily' ? dailyTargets : monthlyTargets; document.getElementById('targetModalTitle').innerText = `Set ${type} Config`; document.getElementById('profitTargetInput').value = data.profit || ''; document.getElementById('lossTargetInput').value = data.loss || ''; checkTrashOpacity('profit'); checkTrashOpacity('loss'); toggleModal('targetModal'); }
+        function saveTargets() { const p = parseFloat(document.getElementById('profitTargetInput').value) || 0; const l = parseFloat(document.getElementById('lossTargetInput').value) || 0; if (activeTargetType === 'daily') { dailyTargets = { profit: p, loss: l }; localStorage.setItem('daily_targets', JSON.stringify(dailyTargets)); } else { monthlyTargets = { profit: p, loss: l }; localStorage.setItem('monthly_targets', JSON.stringify(monthlyTargets)); } toggleModal('targetModal'); updateUI(); }
+        function saveTrade() { const sym = document.getElementById('symbolInput').value || 'TRADE'; const p = parseFloat(document.getElementById('profitInput').value) || 0; const l = parseFloat(document.getElementById('lossInput').value) || 0; if (p - l === 0) return; trades.unshift({ symbol: sym.toUpperCase(), pnl: p - l, date: getLocalDateKey(), time: new Date().toLocaleTimeString('uz-UZ', {hour:'2-digit', minute:'2-digit'}) }); localStorage.setItem('cal_pro_v8', JSON.stringify(trades)); updateUI(); toggleModal('tradeModal'); document.querySelectorAll('#tradeModal input').forEach(i => i.value = ''); }
+        function updateUI() {
+            const grid = document.getElementById('calendarGrid'); const list = document.getElementById('historyList'); if (!grid || !list) return; grid.innerHTML = ''; list.innerHTML = '';
+            let totalPnl = 0, wins = 0, monthlyPnl = 0; const daily = {}; const todayKey = getLocalDateKey(); const currentMonth = todayKey.substring(0, 7);
+            trades.forEach(t => {
+                totalPnl += t.pnl; if(t.pnl > 0) wins++; if(t.date.startsWith(currentMonth)) monthlyPnl += t.pnl;
+                daily[t.date] = daily[t.date] || {pnl:0, count:0}; daily[t.date].pnl += t.pnl; daily[t.date].count++;
+                list.innerHTML += `<div class="bg-[#080a0f] p-6 rounded-2xl border border-[#1e2128]"><div class="flex justify-between mb-2"><span class="text-xs font-800 text-blue-500 tracking-widest uppercase">${t.symbol}</span><span class="text-[10px] text-gray-600 font-bold">${t.time}</span></div><div class="flex justify-between items-end"><span class="text-[10px] text-gray-500 font-bold">${t.date}</span><span class="text-lg font-800 ${t.pnl >= 0 ? 'text-emerald-500' : 'text-red-500'}">${t.pnl >= 0 ? '+' : ''}${t.pnl.toFixed(2)}$</span></div></div>`;
+            });
+            updateTargetCard('daily', daily[todayKey]?.pnl || 0, dailyTargets); updateTargetCard('monthly', monthlyPnl, monthlyTargets);
+            if(trades.length > 0) {
+                document.getElementById('emptyState').classList.add('hidden');
+                const sorted = [...trades].sort((a,b) => new Date(a.date) - new Date(b.date));
+                const start = new Date(sorted[0].date); const end = new Date();
+                const diffDays = Math.ceil(Math.abs(end.setHours(0,0,0,0) - start.setHours(0,0,0,0)) / (1000*60*60*24)) + 1;
+                for(let i=0; i<diffDays; i++) {
+                    const d = new Date(start); d.setDate(start.getDate() + i);
+                    const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                    const info = daily[k]; const box = document.createElement('div');
+                    box.className = `day-box ${info ? (info.pnl >= 0 ? 'day-win' : 'day-loss') : 'opacity-20'} ${k === todayKey ? 'ring-2 ring-blue-500 ring-offset-2 ring-offset-[#05070a]' : ''}`;
+                    box.innerHTML = `<div class="flex justify-between items-start"><span class="text-[11px] font-800 text-white/30 italic">#${i+1}</span><span class="text-[10px] font-bold text-gray-500 uppercase">${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}</span></div><div class="text-center py-2">${info ? `<div class="text-lg font-800 ${info.pnl >=0 ? 'text-emerald-500' : 'text-red-500'}">${info.pnl>=0?'+':''}${info.pnl.toFixed(2)}$</div>` : '<div class="text-[10px] text-gray-700 uppercase font-bold">Idle</div>'}</div><div class="text-[8px] font-bold opacity-30 text-right uppercase tracking-[0.2em]">${info ? info.count + ' trades' : ''}</div>`;
+                    grid.appendChild(box);
+                }
+            } else { document.getElementById('emptyState').classList.remove('hidden'); }
+            document.getElementById('currentBalance').innerText = `$${(totalDeposit + totalPnl).toLocaleString(undefined,{minimumFractionDigits:2})}`;
+            document.getElementById('totalDeposit').innerText = `$${totalDeposit.toLocaleString(undefined,{minimumFractionDigits:2})}`;
+            const pnlDisplay = document.querySelectorAll('#totalPnl'); pnlDisplay.forEach(el => el.innerText = `$${totalPnl.toLocaleString(undefined,{minimumFractionDigits:2})}`);
+            const winRateDisplay = document.querySelectorAll('#winRate'); winRateDisplay.forEach(el => el.innerText = `${trades.length ? (wins/trades.length*100).toFixed(0) : 0}%`);
+            const activeDaysDisplay = document.querySelectorAll('#activeDays'); activeDaysDisplay.forEach(el => el.innerText = Object.keys(daily).length);
+        }
+        function updateTargetCard(type, currentPnl, targetObj) {
+            const card = document.getElementById(`${type}TargetCard`); const display = document.getElementById(`${type}TargetDisplay`); const status = document.getElementById(`${type}TargetStatusText`); display.innerHTML = ''; card.classList.remove('status-profit', 'status-loss');
+            const createBadge = (label, value, colorClass, isActive) => { const badge = document.createElement('div'); badge.className = `flex-1 min-w-[80px] p-2.5 rounded-xl border ${isActive ? colorClass + ' border-current/20' : 'bg-white/5 border-white/5 opacity-40'}`; badge.innerHTML = `<p class="text-[7px] font-bold uppercase mb-0.5 opacity-70">${label}</p><p class="text-xs font-800">$${value.toLocaleString()}</p>`; return badge; };
+            display.appendChild(createBadge('Target', targetObj.profit, 'text-emerald-500 bg-emerald-500/5', targetObj.profit > 0)); display.appendChild(createBadge('Risk', targetObj.loss, 'text-red-500 bg-red-500/5', targetObj.loss > 0));
+            if (targetObj.profit > 0 || targetObj.loss > 0) { status.innerText = "Monitoring live"; if (currentPnl >= targetObj.profit && targetObj.profit > 0) { card.classList.add('status-profit'); status.innerText = "Target Secured! 🚀"; } else if (currentPnl <= -targetObj.loss && targetObj.loss > 0) { card.classList.add('status-loss'); status.innerText = "Risk Limit Breached! ⚠️"; } }
+        }
+        function confirmAction(type) { pendingAction = type; document.getElementById('confirmText').innerText = type === 'full' ? "Warning: Wipe history?" : "Reset deposit?"; toggleModal('confirmModal'); document.getElementById('confirmYesBtn').onclick = () => { if(pendingAction === 'full') { trades = []; localStorage.removeItem('cal_pro_v8'); document.getElementById('mainResetBtn').querySelector('i').classList.add('rotate-360'); setTimeout(() => document.getElementById('mainResetBtn').querySelector('i').classList.remove('rotate-360'), 800); } else { totalDeposit = 0; localStorage.setItem('total_deposit_v8', 0); document.getElementById('depositResetBtn').querySelector('i').classList.add('rotate-360'); setTimeout(() => document.getElementById('depositResetBtn').querySelector('i').classList.remove('rotate-360'), 800); } updateUI(); toggleModal('confirmModal'); }; }
+        function saveDeposit() { const val = parseFloat(document.getElementById('customDepositInput').value); if (val > 0) { totalDeposit += val; localStorage.setItem('total_deposit_v8', totalDeposit); updateUI(); toggleModal('depositModal'); document.getElementById('customDepositInput').value = ''; } }
+        window.addEventListener('load', () => { const loader = document.getElementById('loader'); checkSecurity(); setTimeout(() => { loader.style.opacity = '0'; setTimeout(() => { loader.style.display = 'none'; document.getElementById('main-content').classList.add('visible'); updateUI(); }, 800); }, 1500); });
+    </script>
+</body>
+</html>
